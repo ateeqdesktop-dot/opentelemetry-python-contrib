@@ -604,7 +604,7 @@ def _set_db_operation(
 
 def _set_db_redis_database_index(
     result: MutableMapping[str, AttributeValue],
-    database_index: int,
+    database_index: int | None,
     sem_conv_opt_in_mode: _StabilityMode,
 ) -> None:
     if database_index is None:
