@@ -1,0 +1,1 @@
+Release workflows: validate that independently released packages remain excluded from repository-wide version bumps.
