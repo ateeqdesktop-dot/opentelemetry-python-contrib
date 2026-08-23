@@ -295,6 +295,9 @@ class Psycopg2Instrumentor(BaseInstrumentor):
 
         Restores the original `cursor_factory` from `_INSTRUMENTED_CONNECTIONS`.
         """
+        if isinstance(connection, dbapi.TracedConnectionProxy):
+            return connection.__wrapped__
+
         with Psycopg2Instrumentor._INSTRUMENTED_CONNECTIONS_LOCK:
             original_cursor_factory = Psycopg2Instrumentor._INSTRUMENTED_CONNECTIONS.pop(connection, None)
         connection.cursor_factory = original_cursor_factory
@@ -311,14 +314,9 @@ class DatabaseApiIntegration(dbapi.DatabaseApiIntegration):
         kwargs: typing.Dict[typing.Any, typing.Any],
     ):
         """Add object proxy to connection object."""
-        base_cursor_factory = kwargs.pop("cursor_factory", None)
-        new_factory_kwargs = {"db_api": self}
-        if base_cursor_factory:
-            new_factory_kwargs["base_factory"] = base_cursor_factory
-        kwargs["cursor_factory"] = _new_cursor_factory(**new_factory_kwargs)
         connection = connect_method(*args, **kwargs)
         self.get_connection_attributes(connection)
-        return connection
+        return dbapi.get_traced_connection_proxy(connection, self)
 
 
 class CursorTracer(dbapi.CursorTracer):

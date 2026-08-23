@@ -48,9 +48,10 @@ class MockConnection:
     def __init__(self, *args, **kwargs):
         self.cursor_factory = kwargs.pop("cursor_factory", None)
 
-    def cursor(self):
-        if self.cursor_factory:
-            return self.cursor_factory(self)
+    def cursor(self, *args, **kwargs):
+        cursor_factory = kwargs.get("cursor_factory", self.cursor_factory)
+        if cursor_factory:
+            return cursor_factory(self)
         return MockCursor()
 
     def get_dsn_parameters(self):  # pylint: disable=no-self-use
@@ -219,6 +220,16 @@ class TestPostgresqlIntegration(TestBase):
         cnx = instrumentor.instrument_connection(cnx)
         cursor = cnx.cursor()
         cursor.execute(query)
+
+        spans_list = self.memory_exporter.get_finished_spans()
+        self.assertEqual(len(spans_list), 1)
+
+    def test_cursor_factory_argument_is_instrumented(self):
+        Psycopg2Instrumentor().instrument()
+        cnx = psycopg2.connect(database="test")
+
+        cursor = cnx.cursor(cursor_factory=MockCursor)
+        cursor.execute("SELECT * FROM test")
 
         spans_list = self.memory_exporter.get_finished_spans()
         self.assertEqual(len(spans_list), 1)
