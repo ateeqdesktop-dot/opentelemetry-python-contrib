@@ -26,6 +26,11 @@ Request/Response hooks
 The requests instrumentation supports extending tracing behavior with the help of
 request and response hooks. These are functions that are called back by the instrumentation
 right after a Span is created for a request and right before the span is finished processing a response respectively.
+``request_hook`` receives the live, mutable ``requests.PreparedRequest`` that will be sent.
+Mutations made by the hook therefore affect the outbound request. The hook runs before OpenTelemetry
+propagation injects context into the request, so propagation may overwrite values set by the hook for
+headers owned by the configured propagator. Hooks should preserve application- or connector-owned
+headers unless they intentionally own those fields, rather than copying inbound headers wholesale.
 The hooks can be configured as follows:
 
 .. code:: python
@@ -528,7 +533,7 @@ class RequestsInstrumentor(BaseInstrumentor):
         Args:
             **kwargs: Optional arguments
                 ``tracer_provider``: a TracerProvider, defaults to global
-                ``request_hook``: An optional callback that is invoked right after a span is created.
+                ``request_hook``: An optional callback invoked after a span is created and before OpenTelemetry propagation injects context. It receives the live, mutable ``requests.PreparedRequest``, so mutations affect the outbound request.
                 ``response_hook``: An optional callback which is invoked right before the span is finished processing a response.
                 ``excluded_urls``: A string containing a comma-delimited list of regexes used to exclude URLs from tracking
                 ``duration_histogram_boundaries``: A list of float values representing the explicit bucket boundaries for the duration histogram.

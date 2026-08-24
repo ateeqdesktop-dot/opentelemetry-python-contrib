@@ -325,6 +325,30 @@ class RequestsIntegrationTestBase(abc.ABC):
         self.assertEqual(span.name, "name set from hook")
         self.assertEqual(span.attributes["response_hook_attr"], "value")
 
+    def test_request_hook_runs_before_propagation_injection(self):
+        previous_propagator = get_global_textmap()
+        try:
+            set_global_textmap(MockTextMapPropagator())
+
+            def request_hook(span, request_obj):
+                request_obj.headers["x-hook-header"] = "hook-value"
+                request_obj.headers[MockTextMapPropagator.TRACE_ID_KEY] = "hook-value"
+
+            RequestsInstrumentor().uninstrument()
+            RequestsInstrumentor().instrument(request_hook=request_hook)
+            self.perform_request(self.URL)
+
+            span = self.assert_span()
+            headers = dict(Mocket.last_request().headers)
+            self.assertEqual(headers["x-hook-header"], "hook-value")
+            self.assertEqual(
+                headers[MockTextMapPropagator.TRACE_ID_KEY],
+                str(span.get_span_context().trace_id),
+            )
+        finally:
+            RequestsInstrumentor().uninstrument()
+            set_global_textmap(previous_propagator)
+
     def test_excluded_urls_explicit(self):
         url_404 = "http://mock/status/404"
         Entry.single_register(
