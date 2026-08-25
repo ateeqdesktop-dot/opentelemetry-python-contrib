@@ -1364,6 +1364,25 @@ class TestAioHttpClientInstrumentor(TestBase):
                 run_with_test_server(make_request, self.URL, self.default_handler)
                 self._assert_spans(1)
 
+    def test_instrument_reuses_trace_config_for_new_sessions(self):
+        AioHttpClientInstrumentor().uninstrument()
+
+        with mock.patch.object(
+            aiohttp_client,
+            "create_trace_config",
+            wraps=aiohttp_client.create_trace_config,
+        ) as create_trace_config:
+            AioHttpClientInstrumentor().instrument()
+
+            async def create_sessions(server: aiohttp.test_utils.TestServer):
+                async with aiohttp.ClientSession() as first_session:
+                    first_trace_config = first_session._trace_configs[-1]
+                async with aiohttp.ClientSession() as second_session:
+                    self.assertIs(first_trace_config, second_session._trace_configs[-1])
+
+            run_with_test_server(create_sessions, self.URL, self.default_handler)
+            create_trace_config.assert_called_once()
+
     def test_instrument_with_existing_trace_config(self):
         trace_config = aiohttp.TraceConfig()
 
