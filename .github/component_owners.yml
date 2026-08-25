@@ -19,8 +19,11 @@ components:
     - lukeina2z
     - yiyuan-he
 
-  instrumentation/opentelemetry-instrumentation-pymssql:
+  instrumentation/opentelemetry-instrumentation-pymysql:
     - guillaumep
+
+  instrumentation/opentelemetry-instrumentation-quart:
+    - ateeqdesktop-dot
 
   instrumentation/opentelemetry-instrumentation-urllib:
     - shalevr
