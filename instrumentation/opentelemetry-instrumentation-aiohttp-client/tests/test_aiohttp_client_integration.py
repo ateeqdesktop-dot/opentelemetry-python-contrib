@@ -1364,6 +1364,23 @@ class TestAioHttpClientInstrumentor(TestBase):
                 run_with_test_server(make_request, self.URL, self.default_handler)
                 self._assert_spans(1)
 
+    def test_instrument_resolves_meter_once(self):
+        AioHttpClientInstrumentor().uninstrument()
+
+        async def create_sessions():
+            for _ in range(3):
+                async with aiohttp.ClientSession():
+                    pass
+
+        with mock.patch(
+            "opentelemetry.instrumentation.aiohttp_client.get_meter",
+            wraps=aiohttp_client.get_meter,
+        ) as get_meter:
+            AioHttpClientInstrumentor().instrument()
+            asyncio.run(create_sessions())
+
+        self.assertEqual(1, get_meter.call_count)
+
     def test_instrument_with_existing_trace_config(self):
         trace_config = aiohttp.TraceConfig()
 

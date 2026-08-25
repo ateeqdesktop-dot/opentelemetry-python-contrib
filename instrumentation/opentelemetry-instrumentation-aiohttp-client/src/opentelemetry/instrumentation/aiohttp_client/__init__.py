@@ -235,7 +235,7 @@ from opentelemetry.instrumentation.utils import (
     is_http_instrumentation_enabled,
     unwrap,
 )
-from opentelemetry.metrics import MeterProvider, get_meter
+from opentelemetry.metrics import Meter, MeterProvider, get_meter
 from opentelemetry.propagate import inject
 from opentelemetry.semconv.attributes.error_attributes import ERROR_TYPE
 from opentelemetry.semconv.metrics import (
@@ -327,16 +327,17 @@ def _set_http_status_code_attribute(
 
 # pylint: disable=too-many-locals
 # pylint: disable=too-many-statements
-def create_trace_config(
+def _create_trace_config(
     url_filter: UrlFilterT = None,
     request_hook: RequestHookT = None,
     response_hook: ResponseHookT = None,
     tracer_provider: Union[TracerProvider, None] = None,
-    meter_provider: Union[MeterProvider, None] = None,
     sem_conv_opt_in_mode: _StabilityMode = _StabilityMode.DEFAULT,
     captured_request_headers: typing.Optional[list[str]] = None,
     captured_response_headers: typing.Optional[list[str]] = None,
     sensitive_headers: typing.Optional[list[str]] = None,
+    *,
+    meter: Meter,
 ) -> aiohttp.TraceConfig:
     """Create an aiohttp-compatible trace configuration.
 
@@ -390,13 +391,6 @@ def create_trace_config(
         __version__,
         tracer_provider,
         schema_url=schema_url,
-    )
-
-    meter = get_meter(
-        __name__,
-        __version__,
-        meter_provider,
-        schema_url,
     )
 
     duration_histogram_old = None
@@ -609,6 +603,36 @@ def create_trace_config(
     return trace_config
 
 
+def create_trace_config(
+    url_filter: UrlFilterT = None,
+    request_hook: RequestHookT = None,
+    response_hook: ResponseHookT = None,
+    tracer_provider: Union[TracerProvider, None] = None,
+    meter_provider: Union[MeterProvider, None] = None,
+    sem_conv_opt_in_mode: _StabilityMode = _StabilityMode.DEFAULT,
+    captured_request_headers: typing.Optional[list[str]] = None,
+    captured_response_headers: typing.Optional[list[str]] = None,
+    sensitive_headers: typing.Optional[list[str]] = None,
+) -> aiohttp.TraceConfig:
+    """Create an aiohttp-compatible trace configuration."""
+    schema_url = _get_schema_url(sem_conv_opt_in_mode)
+    meter = get_meter(__name__, __version__, meter_provider, schema_url)
+    return _create_trace_config(
+        url_filter=url_filter,
+        request_hook=request_hook,
+        response_hook=response_hook,
+        tracer_provider=tracer_provider,
+        sem_conv_opt_in_mode=sem_conv_opt_in_mode,
+        captured_request_headers=captured_request_headers,
+        captured_response_headers=captured_response_headers,
+        sensitive_headers=sensitive_headers,
+        meter=meter,
+    )
+
+
+create_trace_config.__doc__ = _create_trace_config.__doc__
+
+
 def _instrument(
     tracer_provider: Union[TracerProvider, None] = None,
     meter_provider: Union[MeterProvider, None] = None,
@@ -628,6 +652,8 @@ def _instrument(
     """
 
     trace_configs = trace_configs or ()
+    schema_url = _get_schema_url(sem_conv_opt_in_mode)
+    meter = get_meter(__name__, __version__, meter_provider, schema_url)
 
     # pylint:disable=unused-argument
     def instrumented_init(
@@ -639,16 +665,16 @@ def _instrument(
         client_trace_configs = list(kwargs.get("trace_configs") or [])
         client_trace_configs.extend(trace_configs)
 
-        trace_config = create_trace_config(
+        trace_config = _create_trace_config(
             url_filter=url_filter,
             request_hook=request_hook,
             response_hook=response_hook,
             tracer_provider=tracer_provider,
-            meter_provider=meter_provider,
             sem_conv_opt_in_mode=sem_conv_opt_in_mode,
             captured_request_headers=captured_request_headers,
             captured_response_headers=captured_response_headers,
             sensitive_headers=sensitive_headers,
+            meter=meter,
         )
         setattr(trace_config, "_is_instrumented_by_opentelemetry", True)
         client_trace_configs.append(trace_config)
