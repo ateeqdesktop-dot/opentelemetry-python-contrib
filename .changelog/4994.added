@@ -1,0 +1,1 @@
+`opentelemetry-instrumentation-quart`: add automatic and manual Quart instrumentation with route-aware server spans
