@@ -629,6 +629,20 @@ def _instrument(
 
     trace_configs = trace_configs or ()
 
+    # Create the trace config once so its metric instruments are not recreated for every session.
+    trace_config = create_trace_config(
+        url_filter=url_filter,
+        request_hook=request_hook,
+        response_hook=response_hook,
+        tracer_provider=tracer_provider,
+        meter_provider=meter_provider,
+        sem_conv_opt_in_mode=sem_conv_opt_in_mode,
+        captured_request_headers=captured_request_headers,
+        captured_response_headers=captured_response_headers,
+        sensitive_headers=sensitive_headers,
+    )
+    setattr(trace_config, "_is_instrumented_by_opentelemetry", True)
+
     # pylint:disable=unused-argument
     def instrumented_init(
         wrapped: Callable[..., None],
@@ -639,18 +653,6 @@ def _instrument(
         client_trace_configs = list(kwargs.get("trace_configs") or [])
         client_trace_configs.extend(trace_configs)
 
-        trace_config = create_trace_config(
-            url_filter=url_filter,
-            request_hook=request_hook,
-            response_hook=response_hook,
-            tracer_provider=tracer_provider,
-            meter_provider=meter_provider,
-            sem_conv_opt_in_mode=sem_conv_opt_in_mode,
-            captured_request_headers=captured_request_headers,
-            captured_response_headers=captured_response_headers,
-            sensitive_headers=sensitive_headers,
-        )
-        setattr(trace_config, "_is_instrumented_by_opentelemetry", True)
         client_trace_configs.append(trace_config)
 
         kwargs["trace_configs"] = client_trace_configs

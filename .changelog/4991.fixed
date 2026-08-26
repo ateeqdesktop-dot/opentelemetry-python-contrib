@@ -1,0 +1,1 @@
+`opentelemetry-instrumentation-aiohttp-client`: Create metric instruments once during instrumentation instead of once per `ClientSession` to prevent proxy instrument growth.
